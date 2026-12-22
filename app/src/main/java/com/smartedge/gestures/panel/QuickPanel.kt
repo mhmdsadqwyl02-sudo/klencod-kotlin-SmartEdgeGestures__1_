@@ -2,6 +2,7 @@ package com.smartedge.gestures.panel
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
@@ -12,6 +13,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -33,13 +35,14 @@ class QuickPanel(private val svc: GestureAccessibilityService, private val wm: W
     private val tiles = LinkedHashMap<String, ImageView>()
     private var playBtn: ImageView? = null
     private var titleView: TextView? = null
+    private var artView: ImageView? = null
     val isShown: Boolean get() = root != null
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, svc.resources.displayMetrics).toInt()
 
     fun dismiss() {
         root?.let { try { wm.removeView(it) } catch (_: Throwable) {} }
-        root = null; tiles.clear(); playBtn = null; titleView = null
+        root = null; tiles.clear(); playBtn = null; titleView = null; artView = null
     }
 
     fun show(cfg: LauncherCfg, ar: Boolean, active: Set<String>) {
@@ -164,8 +167,16 @@ class QuickPanel(private val svc: GestureAccessibilityService, private val wm: W
         val top = LinearLayout(svc).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val art = ImageView(svc).apply {
             setImageResource(R.drawable.ic_note); setColorFilter(Color.WHITE); setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
+            scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply { setColor(0x66FFFFFF); cornerRadius = dp(10f).toFloat() }
+            val r = dp(10f).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, r) }
+            }
+            clipToOutline = true
+            setOnClickListener { svc.openMusicApp() }      // open the app that is playing
         }
+        artView = art
         top.addView(art, LinearLayout.LayoutParams(dp(36f), dp(36f)))
         titleView = TextView(svc).apply {
             text = "Now Playing"; setTextColor(0xFF4B5263.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -192,6 +203,11 @@ class QuickPanel(private val svc: GestureAccessibilityService, private val wm: W
     }
 
     private fun refreshMedia() {
+        artView?.let { v ->
+            val bmp = MediaHelper.art(svc)
+            if (bmp != null) { v.clearColorFilter(); v.setPadding(0, 0, 0, 0); v.setImageBitmap(bmp) }
+            else { v.setImageResource(R.drawable.ic_note); v.setColorFilter(Color.WHITE); v.setPadding(dp(8f), dp(8f), dp(8f), dp(8f)) }
+        }
         titleView?.text = MediaHelper.title(svc) ?: "Now Playing"
         playBtn?.setImageResource(if (MediaHelper.isPlaying(svc)) R.drawable.ic_pause else R.drawable.ic_play)
     }

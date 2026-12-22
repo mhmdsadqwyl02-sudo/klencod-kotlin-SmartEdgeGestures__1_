@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -27,7 +26,7 @@ import com.smartedge.gestures.ui.PermissionsScreen
 import com.smartedge.gestures.ui.RecorderScreen
 import com.smartedge.gestures.ui.SmartEdgeTheme
 import com.smartedge.gestures.ui.applyHideFromRecents
-import com.smartedge.gestures.ui.isDark
+import com.smartedge.gestures.ui.paletteOf
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,7 +41,7 @@ private fun AppRoot(vm: SettingsViewModel = viewModel()) {
     val s = vm.s
     val ctx = LocalContext.current
     val view = LocalView.current
-    val dark = isDark(s.theme, isSystemInDarkTheme())
+    val dark = paletteOf(s.theme).dark
 
     SideEffect {
         (ctx as? android.app.Activity)?.window?.let {
@@ -58,7 +57,7 @@ private fun AppRoot(vm: SettingsViewModel = viewModel()) {
     fun back() { if (stack.size > 1) stack = ArrayList(stack).apply { removeAt(lastIndex) } }
     BackHandler(enabled = stack.size > 1) { back() }
 
-    SmartEdgeTheme(theme = s.theme, ar = s.ar) {
+    SmartEdgeTheme(themeId = s.theme, ar = s.ar) {
         when (stack.last()) {
             "left" -> HandleScreen(vm, left = true, onBack = ::back)
             "right" -> HandleScreen(vm, left = false, onBack = ::back)

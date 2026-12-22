@@ -82,16 +82,11 @@ fun GestureRows(vm: SettingsViewModel, left: Boolean) {
                 al += " • " + (try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(p, 0)).toString() } catch (_: Throwable) { p })
             }
         }
-        Card(
-            Modifier.fillMaxWidth().clickable { chooseFor = key },
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        ) {
+        ThemedBox(Modifier.fillMaxWidth(), radius = 16.dp, onClick = { chooseFor = key }) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(gl, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text(al, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
+                    Text(al, color = LocalPalette.current.gold, fontSize = 12.sp)
                 }
                 Icon(if (ar) Icons.AutoMirrored.Filled.KeyboardArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)

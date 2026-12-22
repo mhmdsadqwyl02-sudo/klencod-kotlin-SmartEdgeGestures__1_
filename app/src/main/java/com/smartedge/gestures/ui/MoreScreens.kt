@@ -10,7 +10,22 @@ import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -47,9 +62,12 @@ fun GeneralScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         Panel(tr("اللغة", "Language")) {
             ChipRow(listOf("ar" to "العربية", "en" to "English"), s.lang) { v -> vm.update { it.copy(lang = v) } }
         }
-        Panel(tr("المظهر", "Appearance")) {
-            ChipRow(listOf("dark" to tr("داكن", "Dark"), "light" to tr("فاتح", "Light"), "auto" to tr("تلقائي", "Auto")), s.theme) { v ->
-                vm.update { it.copy(theme = v) }
+        Panel(tr("الثيم", "Theme")) {
+            Muted(tr("اختر مظهر التطبيق. يتغير فوراً.", "Pick the app look. It changes instantly."))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PALETTES.forEach { pal ->
+                    ThemeCard(pal, pal.id == s.theme, if (s.ar) pal.ar else pal.en) { vm.update { it.copy(theme = pal.id) } }
+                }
             }
         }
         Panel(tr("عام", "General")) {
@@ -60,7 +78,15 @@ fun GeneralScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 vm.update { it.copy(general = it.general.copy(hideFromRecents = v)) }
             }
         }
-        Muted("Smart Edge Gestures 1.0.0")
+        val ctx = LocalContext.current
+        val version = remember {
+            try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.0.0" } catch (_: Throwable) { "1.0.0" }
+        }
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr("إصدار التطبيق $version", "App version $version"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("جميع الحقوق محفوظة © Mohmed sadq waeel", fontSize = 12.sp, color = LocalPalette.current.muted)
+        }
     }
 }
 
@@ -68,6 +94,33 @@ fun applyHideFromRecents(ctx: Context, hide: Boolean) {
     try {
         (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).appTasks.firstOrNull()?.setExcludeFromRecents(hide)
     } catch (_: Throwable) {}
+}
+
+@Composable
+private fun ThemeCard(pal: AppPalette, selected: Boolean, name: String, onClick: () -> Unit) {
+    Column(Modifier.width(84.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(84.dp, 116.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(pal.bgTop, pal.bgBottom)))
+                .border(if (selected) 3.dp else 1.dp, if (selected) pal.gold else pal.borderA.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
+        ) {
+            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.fillMaxWidth().height(10.dp).background(pal.title, RoundedCornerShape(3.dp)))
+                Box(Modifier.fillMaxWidth().height(20.dp).background(pal.card, RoundedCornerShape(6.dp)).border(1.dp, pal.borderA, RoundedCornerShape(6.dp)))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.weight(1f).height(24.dp).background(pal.card, RoundedCornerShape(6.dp)).border(1.dp, pal.borderA, RoundedCornerShape(6.dp)))
+                    Box(Modifier.weight(1f).height(24.dp).background(pal.card, RoundedCornerShape(6.dp)).border(1.dp, pal.borderA, RoundedCornerShape(6.dp)))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.weight(1f).height(24.dp).background(pal.card, RoundedCornerShape(6.dp)).border(1.dp, pal.borderA, RoundedCornerShape(6.dp)))
+                    Box(Modifier.weight(1f).height(24.dp).background(pal.card, RoundedCornerShape(6.dp)).border(1.dp, pal.borderA, RoundedCornerShape(6.dp)))
+                }
+            }
+            if (selected) Icon(Icons.Filled.Check, null, tint = pal.gold, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(18.dp))
+        }
+        Text(name, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
+    }
 }
 
 // ------------------------------------------------------------------ Backup
@@ -187,6 +240,7 @@ private fun PermRow(title: String, sub: String, granted: Boolean, onClick: () ->
 
 @Composable
 fun HelpScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
     Screen(tr("المساعدة", "Help"), onBack) {
         Panel(tr("البدء", "Getting started")) {
             Text(tr(
@@ -206,6 +260,17 @@ fun HelpScreen(onBack: () -> Unit) {
             Text(tr(
                 "قلّل عرض المنطقة أو طولها، أو انقل موضعها لأعلى/أسفل بعيداً عن منطقة الرجوع في النظام.",
                 "Reduce the zone width or length, or move its position away from the system back-gesture area."), fontSize = 14.sp)
+        }
+        Panel(tr("التواصل", "Contact")) {
+            Button(onClick = {
+                val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+                    putExtra(Intent.EXTRA_EMAIL, arrayOf("mhmdsadqwyl02@gmail.com"))
+                    putExtra(Intent.EXTRA_SUBJECT, "Smart Edge Gestures")
+                }
+                try { ctx.startActivity(mail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (_: Throwable) { Toast.makeText(ctx, "mhmdsadqwyl02@gmail.com", Toast.LENGTH_LONG).show() }
+            }, modifier = Modifier.fillMaxWidth()) { Text(tr("التواصل مع المطور", "Contact the developer")) }
+            Muted("mhmdsadqwyl02@gmail.com")
         }
         Panel(tr("الخصوصية", "Privacy")) {
             Text(tr(

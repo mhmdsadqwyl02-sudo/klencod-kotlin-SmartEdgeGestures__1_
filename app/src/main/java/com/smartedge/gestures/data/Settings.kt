@@ -6,6 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
+val THEME_IDS = listOf("emerald", "blackgold", "midnight", "cream", "purple", "burgundy", "royal")
+
 val GESTURE_KEYS = listOf("short", "long", "up", "down", "diagUp", "diagDown")
 
 /** Action ids are the same strings the web prototype uses, so its backup JSON can be imported. */
@@ -107,7 +109,7 @@ data class GeneralCfg(
 
 data class Settings(
     val lang: String = if (Locale.getDefault().language == "ar") "ar" else "en",
-    val theme: String = "dark",        // dark | light | auto
+    val theme: String = "midnight",    // one of THEME_IDS
     val unify: Boolean = false,
     val left: HandleCfg = HandleCfg(color = 0xFF2F7BFF.toInt()),
     val right: HandleCfg = HandleCfg(color = 0xFFE3B341.toInt()),
@@ -144,7 +146,9 @@ data class Settings(
             val gj = j.optJSONObject("general")
             return Settings(
                 lang = j.optString("lang", d.lang).takeIf { it == "ar" || it == "en" } ?: d.lang,
-                theme = j.optString("theme", d.theme).takeIf { it in listOf("dark", "light", "auto") } ?: d.theme,
+                theme = j.optString("theme", d.theme).let {
+                    when (it) { "dark", "auto" -> "midnight"; "light" -> "cream"; else -> it }
+                }.takeIf { it in THEME_IDS } ?: d.theme,
                 unify = j.optBoolean("unify", d.unify),
                 left = handleFrom(j.optJSONObject("left"), d.left),
                 right = handleFrom(j.optJSONObject("right"), d.right),

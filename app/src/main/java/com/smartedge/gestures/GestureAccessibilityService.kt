@@ -220,6 +220,16 @@ class GestureAccessibilityService : AccessibilityService() {
         panel?.show(s.launcher, s.ar, activeSet())
     }
 
+    fun openNotificationAccess() = launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+    /** Tap on the album-art square: open the music app; without notification access ask for it instead. */
+    fun openMusicApp() {
+        panel?.dismiss()
+        handler.postDelayed({
+            if (!com.smartedge.gestures.panel.MediaHelper.openPlayer(this)) openNotificationAccess()
+        }, 200)
+    }
+
     fun openWriteSettings() =
         launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName")))
 
