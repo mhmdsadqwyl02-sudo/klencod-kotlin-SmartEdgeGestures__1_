@@ -61,6 +61,7 @@ class ScreenRecorderService : Service() {
         const val EXTRA_HEIGHT = "height"     // target height in px (0 = native)
         const val EXTRA_FPS = "fps"
         const val EXTRA_BITRATE = "bitrate"
+        const val EXTRA_DELAY = "delayMs"     // wait before capturing, so the setup/countdown screen is gone
 
         private const val CHANNEL = "recording"
         private const val NOTIF_ID = 4711
@@ -81,6 +82,7 @@ class ScreenRecorderService : Service() {
     private var audioRec: InternalAudioRecorder? = null
     private var floating: FloatingStop? = null
     private var paused = false
+    private var starting = false
     private var fgType = 0
     private val ui = Handler(Looper.getMainLooper())
 
@@ -111,6 +113,15 @@ class ScreenRecorderService : Service() {
         else if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
         showNotification()
 
+        if (starting) return
+        starting = true
+        // The setup / countdown screen must not end up in the video: capture only after it has closed.
+        ui.postDelayed({ capture(i, useMic, internalAudio) }, i.getLongExtra(EXTRA_DELAY, 0L))
+    }
+
+    private fun capture(i: Intent, useMic: Boolean, internalAudio: Boolean) {
+        starting = false
+        if (isRecording) return
         try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val data = i.getParcelableExtra<Intent>(EXTRA_DATA) ?: return fail("no consent data")

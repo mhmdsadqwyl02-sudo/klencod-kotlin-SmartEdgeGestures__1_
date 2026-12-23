@@ -18,4 +18,11 @@
     <string name="notif_channel">Screen recording</string>
     <string name="notif_paused">Paused</string>
     <string name="notif_tap_hint">Recording your screen</string>
+    <string name="setup_quality">Quality</string>
+    <string name="setup_resolution">Resolution</string>
+    <string name="q_low">Low</string>
+    <string name="q_medium">Medium</string>
+    <string name="q_high">High</string>
+    <string name="q_ultra">Ultra</string>
+    <string name="res_native">Native</string>
 </resources>

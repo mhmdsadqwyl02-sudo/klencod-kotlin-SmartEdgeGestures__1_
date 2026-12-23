@@ -40,6 +40,10 @@ class RecordSetupActivity : Activity() {
     private lateinit var countdownCb: CheckBox
     private val secViews = mutableMapOf<Int, TextView>()
     private var secs = 3
+    private var quality = "high"
+    private var res = "1080"
+    private val qViews = mutableMapOf<String, TextView>()
+    private val rViews = mutableMapOf<String, TextView>()
     private var timer: CountDownTimer? = null
     private var askedPermissions = false
     private val secOptions = listOf(3, 5, 10)
@@ -54,8 +58,9 @@ class RecordSetupActivity : Activity() {
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), WindowManager.LayoutParams.WRAP_CONTENT)
         val cfg = SettingsStore.load(this).rec
-        secs = cfg.secs
-        setContentView(buildSetup(cfg))
+        secs = cfg.secs; quality = cfg.quality; res = cfg.res
+        val sv = android.widget.ScrollView(this).apply { isFillViewport = false; addView(buildSetup(cfg)) }
+        setContentView(sv)
     }
 
     private fun label(text: Int, size: Float = 15f, color: Int = Color.WHITE) = TextView(this).apply {
@@ -103,6 +108,15 @@ class RecordSetupActivity : Activity() {
         root.addView(audioGroup)
         root.addView(label(R.string.audio_note, 11f, 0xFF8D97B5.toInt()))
 
+        // quality + resolution (next to the audio settings)
+        root.addView(label(R.string.setup_quality, 14f).apply { setPadding(0, dp(12f), 0, dp(4f)) })
+        root.addView(chipRow(listOf("low" to R.string.q_low, "medium" to R.string.q_medium, "high" to R.string.q_high, "ultra" to R.string.q_ultra),
+            qViews) { quality = it; paintChips() })
+        root.addView(label(R.string.setup_resolution, 14f).apply { setPadding(0, dp(10f), 0, dp(4f)) })
+        root.addView(chipRow(listOf("480" to null, "720" to null, "1080" to null, "native" to R.string.res_native),
+            rViews) { res = it; paintChips() })
+        paintChips()
+
         // countdown
         countdownCb = CheckBox(this).apply {
             setText(R.string.countdown_enable); isChecked = cfg.countdown
@@ -137,6 +151,29 @@ class RecordSetupActivity : Activity() {
         return root
     }
 
+    /** Segmented row of small buttons. Options are (value, string-res or null = show the value + "p"). */
+    private fun chipRow(opts: List<Pair<String, Int?>>, store: MutableMap<String, TextView>, onPick: (String) -> Unit): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        opts.forEach { (v, r) ->
+            val t = TextView(this).apply {
+                if (r != null) setText(r) else text = "${v}p"
+                gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(Color.WHITE)
+                setOnClickListener { onPick(v) }
+            }
+            store[v] = t
+            row.addView(t, LinearLayout.LayoutParams(0, dp(38f), 1f).apply { marginStart = dp(3f); marginEnd = dp(3f) })
+        }
+        return row
+    }
+
+    private fun paintChips() {
+        fun paint(m: Map<String, TextView>, cur: String) = m.forEach { (k, t) ->
+            val on = k == cur
+            t.background = round(if (on) 0xFF2F7BFF.toInt() else 0x22FFFFFF, 12f, if (on) 0xFF6FA8FF.toInt() else 0x44FFFFFF)
+        }
+        paint(qViews, quality); paint(rViews, res)
+    }
+
     private fun paintSecs() {
         secViews.forEach { (s, t) ->
             val on = s == secs
@@ -153,7 +190,7 @@ class RecordSetupActivity : Activity() {
     private fun onRecord() {
         val a = selectedAudio()
         val s = SettingsStore.load(this)
-        SettingsStore.save(this, s.copy(rec = s.rec.copy(audio = a, countdown = countdownCb.isChecked, secs = secs)))
+        SettingsStore.save(this, s.copy(rec = s.rec.copy(audio = a, countdown = countdownCb.isChecked, secs = secs, quality = quality, res = res)))
 
         if (!askedPermissions) {
             val need = mutableListOf<String>()
@@ -213,8 +250,11 @@ class RecordSetupActivity : Activity() {
             .putExtra(ScreenRecorderService.EXTRA_HEIGHT, cfg.height)
             .putExtra(ScreenRecorderService.EXTRA_FPS, cfg.fps)
             .putExtra(ScreenRecorderService.EXTRA_BITRATE, cfg.bitrate)
+            .putExtra(ScreenRecorderService.EXTRA_DELAY, 700L)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+        window.decorView.visibility = View.INVISIBLE      // hide at once: nothing of this screen in the video
         finish()
+        overridePendingTransition(0, 0)
     }
 
     override fun onDestroy() { timer?.cancel(); super.onDestroy() }

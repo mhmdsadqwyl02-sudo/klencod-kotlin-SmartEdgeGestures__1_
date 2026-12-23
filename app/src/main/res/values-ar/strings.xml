@@ -18,4 +18,11 @@
     <string name="notif_channel">تسجيل الشاشة</string>
     <string name="notif_paused">متوقف مؤقتاً</string>
     <string name="notif_tap_hint">جارٍ تسجيل الشاشة</string>
+    <string name="setup_quality">الجودة</string>
+    <string name="setup_resolution">الدقة</string>
+    <string name="q_low">منخفضة</string>
+    <string name="q_medium">متوسطة</string>
+    <string name="q_high">عالية</string>
+    <string name="q_ultra">فائقة</string>
+    <string name="res_native">الأصلية</string>
 </resources>

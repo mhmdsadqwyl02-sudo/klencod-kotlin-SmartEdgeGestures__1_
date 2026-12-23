@@ -52,6 +52,7 @@ class GestureAccessibilityService : AccessibilityService() {
     private val zones = mutableListOf<View>()
     private val handler = Handler(Looper.getMainLooper())
     private var panel: QuickPanel? = null
+    private var feedback: com.smartedge.gestures.panel.SwipeFeedback? = null
 
     private var cameraId: String? = null
     private var torchOn = false
@@ -68,6 +69,7 @@ class GestureAccessibilityService : AccessibilityService() {
         instance = this
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         panel = QuickPanel(this, wm)
+        feedback = com.smartedge.gestures.panel.SwipeFeedback(this, wm)
         try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
             cameraId = cm.cameraIdList.firstOrNull {
@@ -94,6 +96,7 @@ class GestureAccessibilityService : AccessibilityService() {
         try { SettingsStore.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener) } catch (_: Throwable) {}
         try { (getSystemService(Context.CAMERA_SERVICE) as CameraManager).unregisterTorchCallback(torchCb) } catch (_: Throwable) {}
         panel?.dismiss()
+        feedback?.clear()
         clearZones()
         super.onDestroy()
     }
@@ -141,7 +144,9 @@ class GestureAccessibilityService : AccessibilityService() {
         v.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { sx = ev.rawX; sy = ev.rawY }
-                MotionEvent.ACTION_UP -> classify(ev.rawX - sx, ev.rawY - sy, left, cfg)
+                MotionEvent.ACTION_MOVE -> feedback?.move(ev.rawX, ev.rawY, ev.rawX - sx, ev.rawY - sy)
+                MotionEvent.ACTION_UP -> feedback?.end(classify(ev.rawX - sx, ev.rawY - sy, left, cfg), left)
+                MotionEvent.ACTION_CANCEL -> feedback?.end(null, left)
             }
             true
         }
@@ -150,21 +155,29 @@ class GestureAccessibilityService : AccessibilityService() {
 
     // ------------------------------------------------------------------ gestures
 
-    private fun classify(rawDx: Float, dy: Float, left: Boolean, cfg: HandleCfg) {
+    private fun classify(rawDx: Float, dy: Float, left: Boolean, cfg: HandleCfg): String? {
         val dx = if (left) rawDx else -rawDx                      // "inward" is positive on both edges
         val min = dp(60 - cfg.sensitivity / 2)                    // higher sensitivity = shorter swipe
         val dist = hypot(dx, dy)
-        if (dist < min) return
+        if (dist < min) return null
         val horizontal = abs(dx) > abs(dy) * 2
         val vertical = abs(dy) > abs(dx) * 2
         val key = when {
             horizontal -> if (dist >= min * 3 && cfg.longSwipe) "long" else "short"
             vertical -> if (dy < 0) "up" else "down"
             cfg.diagonal -> if (dy < 0) "diagUp" else "diagDown"
-            else -> return
+            else -> return null
         }
-        if (SettingsStore.load(this).general.haptics) Haptics.buzz(this, 10L * cfg.haptic)
-        perform(cfg.actions[key] ?: "none", cfg.apps[key])
+        val st = SettingsStore.load(this)
+        if (st.general.haptics) Haptics.buzz(this, 10L * cfg.haptic)
+        val action = cfg.actions[key] ?: "none"
+        perform(action, cfg.apps[key])
+        if (action == "none") return null
+        if (action == "openApp") {
+            val pkg = cfg.apps[key] ?: return null
+            return try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Throwable) { null }
+        }
+        return com.smartedge.gestures.data.ACTION_LABEL[action]?.let { if (st.ar) it.first else it.second }
     }
 
     private fun perform(action: String, pkg: String?) {
